@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Викторина для двоих</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #ffffff);
+      --text: var(--tg-theme-text-color, #1a1a1a);
+      --hint: var(--tg-theme-hint-color, #8e8e93);
+      --btn: var(--tg-theme-button-color, #3390ec);
+      --btn-text: var(--tg-theme-button-text-color, #ffffff);
+      --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
+      --accent: #ff4d6d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; min-height: 100vh; display: flex; flex-direction: column; }
+    .container { max-width: 480px; width: 100%; margin: 0 auto; flex: 1; display: flex; flex-direction: column; }
+    h1 { font-size: 22px; margin-bottom: 8px; text-align: center; }
+    p.sub { color: var(--hint); font-size: 14px; text-align: center; margin-bottom: 20px; }
+    
+    .card { background: var(--secondary-bg); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .topic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .topic-btn {
+      background: var(--secondary-bg); border: 2px solid transparent; border-radius: 14px;
+      padding: 14px 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--text);
+      cursor: pointer; transition: 0.2s;
+    }
+    .topic-btn.active { border-color: var(--btn); background: rgba(51, 144, 236, 0.1); }
+
+    input, textarea {
+      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(128,128,128,0.25);
+      background: var(--bg); color: var(--text); font-size: 15px; margin-top: 8px;
+    }
+
+    .btn {
+      width: 100%; padding: 14px; border-radius: 14px; border: none; background: var(--btn);
+      color: var(--btn-text); font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 10px;
+    }
+    .btn:disabled { opacity: 0.5; }
+    .btn-secondary { background: var(--secondary-bg); color: var(--text); }
+
+    .option-btn {
+      display: block; width: 100%; text-align: left; padding: 14px; margin-bottom: 10px;
+      border-radius: 12px; border: 2px solid transparent; background: var(--secondary-bg);
+      color: var(--text); font-size: 15px; cursor: pointer;
+    }
+    .option-btn.selected { border-color: var(--btn); font-weight: 600; }
+
+    .progress { font-size: 13px; color: var(--hint); text-align: center; margin-bottom: 10px; }
+    .q-text { font-size: 18px; font-weight: 600; margin-bottom: 18px; line-height: 1.4; }
+
+    .compare-item { background: var(--secondary-bg); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .compare-q { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+    .ans-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+    .match-badge { display: inline-block; padding: 3px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; margin-top: 6px; }
+    .match-yes { background: rgba(52, 199, 89, 0.2); color: #28a745; }
+    .match-no { background: rgba(255, 59, 48, 0.15); color: #dc3545; }
+
+    .score-circle {
+      width: 110px; height: 110px; border-radius: 50%; background: var(--btn); color: var(--btn-text);
+      display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700;
+      margin: 10px auto 16px;
+    }
+    .hidden { display: none !important; }
+    .settings-toggle { font-size: 12px; color: var(--hint); text-align: center; margin-top: auto; padding-top: 20px; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- ЭКРАН 1: ВЫБОР ТЕМЫ -->
+  <div id="screen-start">
+    <h1>Викторина для двоих</h1>
+    <p class="sub">5 одинаковых вопросов. Никаких серверов — ответы зашифрованы только в вашей ссылке.</p>
+
+    <div class="topic-grid" id="topics">
+      <div class="topic-btn active" data-topic="Отношения и романтика">❤️ Отношения</div>
+      <div class="topic-btn" data-topic="Путешествия и отдых">✈️ Путешествия</div>
+      <div class="topic-btn" data-topic="Быт и привычки">🏠 Быт и уют</div>
+      <div class="topic-btn" data-topic="Будущее и мечты">🚀 Будущее</div>
+      <div class="topic-btn" data-topic="Кино, музыка и игры">🎮 Досуг и вкусы</div>
+      <div class="topic-btn" data-topic="Откровенные вопросы">🔥 18+ / Личное</div>
+    </div>
+
+    <div class="card">
+      <label style="font-size: 13px; color: var(--hint);">Своя тема (необязательно):</label>
+      <input type="text" id="custom-topic" placeholder="Например: Идеальное свидание или Кино" />
+    </div>
+
+    <button class="btn" id="btn-generate" onclick="startQuiz()">Начать викторину</button>
+    <div class="settings-toggle" onclick="toggleSettings()">⚙️ Настройки AI-генерации (Gemini API)</div>
+
+    <div id="settings-box" class="card hidden" style="margin-top: 10px;">
+      <p style="font-size: 12px; color: var(--hint); margin-bottom: 6px;">
+        Для бесконечной генерации новых вопросов вставь бесплатный ключ Gemini API (хранится только у тебя в браузере). Без ключа работает встроенная база.
+      </p>
+      <input type="password" id="api-key" placeholder="AIzaSy..." />
+      <input type="text" id="bot-username" placeholder="Юзернейм бота (без @), например: my_couple_quiz_bot" />
+      <button class="btn btn-secondary" onclick="saveSettings()">Сохранить настройки</button>
+    </div>
+  </div>
+
+  <!-- ЭКРАН 2: ПРОХОЖДЕНИЕ ВОПРОСОВ -->
+  <div id="screen-quiz" class="hidden">
+    <div class="progress" id="progress-text">Вопрос 1 из 5</div>
+    <div class="q-text" id="question-text">Загрузка...</div>
+    <div id="options-list"></div>
+    <button class="btn" id="btn-next" onclick="nextQuestion()" disabled>Далее</button>
+  </div>
+
+  <!-- ЭКРАН 3: ОТПРАВКА ПАРТНЕРУ -->
+  <div id="screen-share" class="hidden">
+    <h1>Твои ответы готовы!</h1>
+    <p class="sub">Отправь эту ссылку партнеру. Когда он ответит на те же 5 вопросов, вы увидите сравнение.</p>
+    <div class="card">
+      <p style="font-size: 13px; word-break: break-all; color: var(--hint);" id="share-preview"></p>
+    </div>
+    <button class="btn" onclick="shareToTelegram()">Отправить партнеру в Telegram</button>
+    <button class="btn btn-secondary" onclick="copyLink()">Скопировать ссылку</button>
+  </div>
+
+  <!-- ЭКРАН 4: РЕЗУЛЬТАТЫ И СРАВНЕНИЕ -->
+  <div id="screen-result" class="hidden">
+    <h1>Результат совпадения</h1>
+    <div class="score-circle" id="score-percent">0%</div>
+    <p class="sub" id="score-desc"></p>
+    <div id="compare-list"></div>
+    <button class="btn" onclick="resetApp()">Сыграть еще раз (новая тема)</button>
+  </div>
+</div>
+
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+
+  // Встроенная база вопросов (если не указан API-ключ нейросети)
+  const FALLBACK_DB = {
+    "Отношения и романтика": [
+      { q: "Идеальный вечер пятницы вдвоем — это...", o: ["Ужин при свечах и долгие разговоры", "Пицца, плед и сериал/игры", "Спонтанная ночная прогулка по городу", "Шумная вечеринка с друзьями"] },
+      { q: "Что для тебя важнее в проявлении любви?", o: ["Слова поддержки и комплименты", "Тактильность и объятия", "Помощь в быту и забота", "Подарки и сюрпризы"] },
+      { q: "Как лучше всего мириться после ссоры?", o: ["Сразу спокойно всё обсудить", "Дать друг другу час остыть", "Обняться и перевести в шутку", "Вкусно поесть вместе"] },
+      { q: "Какой сюрприз порадует больше всего?", o: ["Внезапная поездка на выходные", "Что-то сделанное своими руками", "Билеты на концерт или в кино", "Завтрак в постель"] },
+      { q: "Главный секрет крепких отношений на расстоянии или в быту:", o: ["Полное доверие и честность", "Умение слушать и слышать", "Общие цели и мечты", "Чувство юмора"] }
+    ],
+    "Путешествия и отдых": [
+      { q: "Идеальный отпуск — это...", o: ["Пляж, море и полный релакс", "Активный хайкинг в горах", "Евротур по музеям и кафе", "Домик в лесу без связи"] },
+      { q: "Как вы планируете поездки?", o: ["Четкий план по часам", "Только билеты и отель, дальше импровизация", "Всё решает один из нас", "Покупаем горящий тур за день до вылета"] },
+      { q: "Что обязательно нужно привезти из поездки?", o: ["Магнитик или открытку", "Местную еду или напитки", "Сотни совместных фото", "Одежду или сувенир для дома"] },
+      { q: "Транспорт мечты для путешествия вдвоем:", o: ["Дом на колесах / автотрип", "Самолет на другой край света", "Поезд с красивыми видами", "Круизный лайнер"] },
+      { q: "Самая неприятная мелочь в отпуске:", o: ["Плохая погода", "Задержка рейса", "Невкусная еда", "Толпы туристов"] }
+    ],
+    "Быт и привычки": [
+      { q: "Кто должен готовить ужин?", o: ["Готовим вместе под музыку", "Тот, у кого сегодня больше сил", "Заказываем доставку", "У каждого свои коронные блюда"] },
+      { q: "Отношение к порядку дома:", o: ["Идеальная чистота всегда", "Творческий беспорядок — это норма", "Убираемся раз в неделю генерально", "Главное, чтобы на кухне было чисто"] },
+      { q: "Утро выходного дня начинается...", o: ["С кофе в постель", "С позднего сна до обеда", "С пробежки или зарядки", "С просмотра фильмов"] },
+      { q: "На что не жалко тратить деньги в быту?", o: ["Качественная техника и гаджеты", "Вкусная еда и деликатесы", "Уютный декор и текстиль", "Ни на что, лучше копить на впечатления"] },
+      { q: "Домашний питомец мечты:", o: ["Собака", "Кот", "Кто-то экзотический", "Пока без животных"] }
+    ]
+  };
+
+  let state = {
+    mode: 'create', // 'create' или 'answer'
+    partnerName: 'Партнер 1',
+    myName: tg.initDataUnsafe?.user?.first_name || 'Я',
+    topic: 'Отношения и романтика',
+    questions: [],
+    partnerAnswers: [],
+    myAnswers: [],
+    currentQ: 0,
+    selectedOption: null
+  };
+
+  // Загрузка сохраненных настроек
+  document.getElementById('api-key').value = localStorage.getItem('quiz_gemini_key') || '';
+  document.getElementById('bot-username').value = localStorage.getItem('quiz_bot_user') || '';
+
+  // Выбор темы
+  document.querySelectorAll('.topic-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.topic-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.topic = btn.dataset.topic;
+    });
+  });
+
+  function toggleSettings() {
+    document.getElementById('settings-box').classList.toggle('hidden');
+  }
+
+  function saveSettings() {
+    localStorage.setItem('quiz_gemini_key', document.getElementById('api-key').value.trim());
+    localStorage.setItem('quiz_bot_user', document.getElementById('bot-username').value.trim().replace('@', ''));
+    tg.showAlert('Настройки сохранены локально на вашем устройстве!');
+    toggleSettings();
+  }
+
+  // Проверка входящей ссылки (если открыто по приглашению от партнера)
+  window.addEventListener('DOMContentLoaded', () => {
+    const startParam = tg.initDataUnsafe?.start_param || new URLSearchParams(window.location.search).get('data');
+    if (startParam) {
+      try {
+        const decoded = JSON.parse(LZString.decompressFromEncodedURIComponent(startParam));
+        if (decoded && decoded.q && decoded.a) {
+          state.mode = 'answer';
+          state.partnerName = decoded.n || 'Партнер';
+          state.topic = decoded.t || 'Викторина';
+          state.questions = decoded.q;
+          state.partnerAnswers = decoded.a;
+          renderQuiz();
+        }
+      } catch (e) {
+        console.error('Ошибка чтения данных из ссылки', e);
+      }
+    }
+  });
+
+  async function startQuiz() {
+    const custom = document.getElementById('custom-topic').value.trim();
+    if (custom) state.topic = custom;
+
+    const btn = document.getElementById('btn-generate');
+    btn.disabled = true;
+    btn.textContent = 'Генерируем вопросы...';
+
+    const apiKey = localStorage.getItem('quiz_gemini_key');
+    if (apiKey) {
+      try {
+        state.questions = await fetchAIQuestions(apiKey, state.topic);
+      } catch (e) {
+        tg.showAlert('Ошибка AI-генерации, используем встроенные вопросы.');
+        state.questions = getFallbackQuestions(state.topic);
+      }
+    } else {
+      state.questions = getFallbackQuestions(state.topic);
+    }
+
+    btn.disabled = false;
+    btn.textContent = 'Начать викторину';
+    renderQuiz();
+  }
+
+  function getFallbackQuestions(topic) {
+    if (FALLBACK_DB[topic]) return FALLBACK_DB[topic];
+    // Собираем случайные 5 из всех категорий для других тем
+    const all = Object.values(FALLBACK_DB).flat();
+    return all.sort(() => 0.5 - Math.random()).slice(0, 5);
+  }
+
+  async function fetchAIQuestions(apiKey, topic) {
+    const prompt = `Придумай 5 интересных вопросов для викторины для пары (двух влюбленных) на тему "${topic}". У каждого вопроса должно быть ровно 4 коротких варианта ответа. Верни ТОЛЬКО валидный JSON массив без markdown-разметки в формате: [{"q": "вопрос", "o": ["вариант 1", "вариант 2", "вариант 3", "вариант 4"]}]`;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const data = await res.json();
+    let raw = data.candidates[0].content.parts[0].text;
+    raw = raw.replace(/```json|```/g, '').trim();
+    return JSON.parse(raw);
+  }
+
+  function renderQuiz() {
+    document.getElementById('screen-start').classList.add('hidden');
+    document.getElementById('screen-quiz').classList.remove('hidden');
+
+    const qObj = state.questions[state.currentQ];
+    document.getElementById('progress-text').textContent = `Тема: ${state.topic} • Вопрос ${state.currentQ + 1} из ${state.questions.length}`;
+    document.getElementById('question-text').textContent = qObj.q;
+
+    const list = document.getElementById('options-list');
+    list.innerHTML = '';
+    state.selectedOption = null;
+    document.getElementById('btn-next').disabled = true;
+
+    qObj.o.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'option-btn';
+      btn.textContent = opt;
+      btn.onclick = () => {
+        document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        state.selectedOption = idx;
+        document.getElementById('btn-next').disabled = false;
+      };
+      list.appendChild(btn);
+    });
+  }
+
+  function nextQuestion() {
+    state.myAnswers.push(state.selectedOption);
+    state.currentQ++;
+
+    if (state.currentQ < state.questions.length) {
+      renderQuiz();
+    } else {
+      finishQuiz();
+    }
+  }
+
+  function finishQuiz() {
+    document.getElementById('screen-quiz').classList.add('hidden');
+    if (state.mode === 'create') {
+      // Упаковываем вопросы и ответы в сжатую строку
+      const payload = {
+        n: state.myName,
+        t: state.topic,
+        q: state.questions,
+        a: state.myAnswers
+      };
+      const compressed = LZString.compressToEncodedURIComponent(JSON.stringify(payload));
+      const botUser = localStorage.getItem('quiz_bot_user');
+      
+      // Если указан бот — формируем прямую ссылку на Telegram Mini App, иначе обычную веб-ссылку
+      state.shareUrl = botUser 
+        ? `https://t.me/${botUser}?startapp=${compressed}`
+        : `${window.location.origin}${window.location.pathname}?data=${compressed}`;
+
+      document.getElementById('share-preview').textContent = state.shareUrl.slice(0, 90) + '...';
+      document.getElementById('screen-share').classList.remove('hidden');
+    } else {
+      showComparison();
+    }
+  }
+
+  function shareToTelegram() {
+    const text = encodeURIComponent(`Я прошел(а) викторину на тему «${state.topic}»! Ответь на те же 5 вопросов, чтобы сравнить наши результаты ❤️`);
+    const url = encodeURIComponent(state.shareUrl);
+    tg.openTelegramLink(`https://t.me/share/url?url=${url}&text=${text}`);
+  }
+
+  function copyLink() {
+    navigator.clipboard.writeText(state.shareUrl);
+    tg.showAlert('Ссылка скопирована! Отправь ее партнеру.');
+  }
+
+  function showComparison() {
+    document.getElementById('screen-result').classList.remove('hidden');
+    let matches = 0;
+    const list = document.getElementById('compare-list');
+    list.innerHTML = '';
+
+    state.questions.forEach((qObj, i) => {
+      const pAns = state.partnerAnswers[i];
+      const mAns = state.myAnswers[i];
+      const isMatch = pAns === mAns;
+      if (isMatch) matches++;
+
+      const div = document.createElement('div');
+      div.className = 'compare-item';
+      div.innerHTML = `
+        <div class="compare-q">${i + 1}. ${qObj.q}</div>
+        <div class="ans-row"><span>${state.partnerName}:</span> <b>${qObj.o[pAns]}</b></div>
+        <div class="ans-row"><span>${state.myName}:</span> <b>${qObj.o[mAns]}</b></div>
+        <div class="match-badge ${isMatch ? 'match-yes' : 'match-no'}">
+          ${isMatch ? '✓ Совпадение' : '✕ Разные ответы'}
+        </div>
+      `;
+      list.appendChild(div);
+    });
+
+    const percent = Math.round((matches / state.questions.length) * 100);
+    document.getElementById('score-percent').textContent = `${percent}%`;
+    document.getElementById('score-desc').textContent = `Вы совпали в ${matches} из ${state.questions.length} вопросов!`;
+  }
+
+  function resetApp() {
+    window.location.href = window.location.origin + window.location.pathname;
+  }
+</script>
+</body>
+</html>
