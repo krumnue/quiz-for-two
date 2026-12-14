@@ -21,7 +21,7 @@
     h1 { font-size: 22px; margin-bottom: 8px; text-align: center; }
     p.sub { color: var(--hint); font-size: 14px; text-align: center; margin-bottom: 18px; }
 
-    .card { background: var(--secondary-bg); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .card { background: var(--secondary-bg); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
     .topic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
     .topic-btn {
       background: var(--secondary-bg); border: 2px solid transparent; border-radius: 14px;
@@ -42,9 +42,11 @@
     }
 
     input {
-      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(128,128,128,0.25);
-      background: var(--bg); color: var(--text); font-size: 15px; margin-top: 8px;
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(128,128,128,0.25);
+      background: var(--bg); color: var(--text); font-size: 14px; margin-top: 6px;
     }
+    .opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .opt-grid input { margin-top: 0; font-size: 13px; padding: 8px 10px; }
 
     .btn {
       width: 100%; padding: 14px; border-radius: 14px; border: none; background: var(--btn);
@@ -77,19 +79,24 @@
     }
     .hidden { display: none !important; }
     .settings-toggle { font-size: 12px; color: var(--hint); text-align: center; margin-top: auto; padding-top: 20px; cursor: pointer; }
+    .limit-bar { font-size: 12px; text-align: center; margin: 8px 0; color: var(--hint); }
+    .limit-warn { color: #dc3545; font-weight: 600; }
   </style>
 </head>
 <body>
 <div class="container">
+  <!-- ЭКРАН 1: ГЛАВНЫЙ -->
   <div id="screen-start">
     <h1>Викторина для двоих</h1>
-    <p class="sub">Новые наборы вопросов и короткая ссылка startapp прямо в Telegram Mini App.</p>
+    <p class="sub">Выбери тему или создай свой набор вопросов прямо здесь.</p>
 
     <div class="topic-grid" id="topics">
       <div class="topic-btn active" data-code="rel">❤️ Отношения</div>
       <div class="topic-btn" data-code="trv">✈️ Путешествия</div>
       <div class="topic-btn" data-code="hom">🏠 Быт и уют</div>
       <div class="topic-btn" data-code="fut">🚀 Будущее</div>
+      <div class="topic-btn" data-code="fun">🎮 Досуг и игры</div>
+      <div class="topic-btn" data-code="prv">🔥 Личное</div>
     </div>
 
     <div class="pack-row">
@@ -101,22 +108,29 @@
     </div>
 
     <button class="btn" id="btn-start" onclick="startQuiz()">Начать викторину</button>
-    <div class="settings-toggle" onclick="toggleSettings()">⚙️ Настройки Mini App и AI</div>
+    <button class="btn btn-secondary" onclick="openBuilder()">✍️ Создать свой набор (5 вопросов)</button>
 
+    <div class="settings-toggle" onclick="toggleSettings()">⚙️ Настройки Mini App</div>
     <div id="settings-box" class="card hidden" style="margin-top: 10px;">
-      <p style="font-size: 12px; color: var(--hint); margin-bottom: 6px;">
-        Данные бота и приложения (по умолчанию уже заданы для QuizBoyarinBot):
-      </p>
       <input type="text" id="bot-username" placeholder="Юзернейм бота (без @)" />
       <input type="text" id="app-name" placeholder="Короткое имя приложения из /newapp" />
-      <p style="font-size: 12px; color: var(--hint); margin-top: 10px; margin-bottom: 4px;">
-        Опционально: ключ Gemini API (хранится только в локальном хранилище устройства):
-      </p>
-      <input type="password" id="gemini-key" placeholder="AIzaSy... (необязательно)" />
       <button class="btn btn-secondary" onclick="saveSettings()">Сохранить</button>
     </div>
   </div>
 
+  <!-- ЭКРАН 1.5: КОНСТРУКТОР СВОИХ ВОПРОСОВ -->
+  <div id="screen-builder" class="hidden">
+    <h1>Свой набор вопросов</h1>
+    <p class="sub">Заполни 5 вопросов и по 4 коротких ответа. Всё сожмется прямо в ссылку Telegram.</p>
+
+    <div id="builder-fields"></div>
+
+    <div class="limit-bar" id="payload-meter">Размер ссылки: 0 / 512 символов</div>
+    <button class="btn" id="btn-start-custom" onclick="startCustomQuiz()">Пройти свой набор</button>
+    <button class="btn btn-secondary" onclick="closeBuilder()">Назад</button>
+  </div>
+
+  <!-- ЭКРАН 2: ПРОХОЖДЕНИЕ -->
   <div id="screen-quiz" class="hidden">
     <div class="progress" id="progress-text"></div>
     <div class="q-text" id="question-text"></div>
@@ -124,22 +138,24 @@
     <button class="btn" id="btn-next" onclick="nextQuestion()" disabled>Далее</button>
   </div>
 
+  <!-- ЭКРАН 3: ОТПРАВКА ССЫЛКИ -->
   <div id="screen-share" class="hidden">
     <h1>Ответы готовы</h1>
-    <p class="sub">Короткая ссылка откроет викторину с этим же набором вопросов внутри Telegram.</p>
+    <p class="sub">Отправь ссылку партнеру — откроется тот же набор вопросов прямо в Telegram.</p>
     <div class="card">
-      <p style="font-size: 13px; word-break: break-all;" id="share-link-text"></p>
+      <p style="font-size: 12px; word-break: break-all;" id="share-link-text"></p>
     </div>
     <button class="btn" onclick="shareInTelegram()">Отправить через Telegram</button>
     <button class="btn btn-secondary" onclick="copyLink()">Скопировать ссылку</button>
   </div>
 
+  <!-- ЭКРАН 4: СРАВНЕНИЕ -->
   <div id="screen-result" class="hidden">
     <h1>Результат совпадения</h1>
     <div class="score-circle" id="score-percent">0%</div>
     <p class="sub" id="score-desc"></p>
     <div id="compare-list"></div>
-    <button class="btn" onclick="resetApp()">Новый набор или тема</button>
+    <button class="btn" onclick="resetApp()">На главную</button>
   </div>
 </div>
 
@@ -154,15 +170,13 @@
   }
 
   function getBotUsername() {
-    const saved = localStorage.getItem("quiz_bot_user");
-    const raw = saved !== null && saved.trim() !== "" ? saved : DEFAULT_BOT_USERNAME;
-    return raw.trim().replace(/^@/, "");
+    const saved = (localStorage.getItem("quiz_bot_user") || "").trim();
+    return (saved || DEFAULT_BOT_USERNAME).replace(/^@/, "");
   }
 
   function getAppName() {
-    const saved = localStorage.getItem("quiz_app_name");
-    const raw = saved !== null && saved.trim() !== "" ? saved : DEFAULT_APP_NAME;
-    return raw.trim().replace(/^\/+|\/+$/g, "");
+    const saved = (localStorage.getItem("quiz_app_name") || "").trim();
+    return (saved || DEFAULT_APP_NAME).replace(/^\/+|\/+$/g, "");
   }
 
   const TOPICS = {
@@ -173,19 +187,7 @@
         { q: "Что важнее в проявлении заботы?", o: ["Поддержка словами", "Объятия и прикосновения", "Помощь по делам", "Неожиданные мелочи"] },
         { q: "Как проще всего сгладить напряжение?", o: ["Спокойно проговорить", "Дать паузу на час", "Обняться и пошутить", "Вкусно поесть вместе"] },
         { q: "Какой формат выходных ближе?", o: ["Короткая поездка", "Домашний перезагруз", "Кино, выставка, кафе", "Активность на улице"] },
-        { q: "Что сильнее всего сближает со временем?", o: ["Честность и доверие", "Общие планы", "Чувство юмора", "Умение слушать"] },
-        { q: "Идеальный совместный завтрак — это...", o: ["Кофе и круассаны", "Плотный горячий завтрак", "Завтрак в кафе", "Быстрый перекус и дела"] },
-        { q: "Какой подарок обычно попадает в цель?", o: ["Практичная вещь", "Эмоция или билеты", "Что-то для уюта", "Неожиданная мелочь"] },
-        { q: "Что ценнее в споре?", o: ["Быстро найти компромисс", "Высказать всё честно", "Сохранить спокойный тон", "Понять логику другого"] },
-        { q: "Когда хочется побыть в тишине рядом, лучше...", o: ["Залипнуть в свое дело в одной комнате", "Полежать обнявшись без слов", "Включить фоном кино или музыку", "Выйти на спокойную прогулку"] },
-        { q: "Самый приятный знак внимания без повода:", o: ["Неожиданное сообщение днем", "Любимая еда или напиток", "Массаж или объятие", "Помощь с задачей, которую откладывал"] },
-        { q: "Что чаще вызывает улыбку в переписке?", o: ["Удачный мем или шутка", "Милые слова и смайлы", "Фото из жизни прямо сейчас", "Голосовые с эмоциями"] },
-        { q: "Как лучше просить о помощи, когда устал(а)?", o: ["Прямо сказать, что нужно", "Намекнуть и ждать поддержки", "Сначала передохнуть одному", "Спросить, есть ли силы помочь"] },
-        { q: "Что важнее на старте нового этапа вместе?", o: ["Обсудить ожидания на берегу", "Просто плыть по течению", "Сделать что-то важное вдвоем", "Дать друг другу больше свободы"] },
-        { q: "Какая мелочь в поведении партнера сразу греет?", o: ["Внимательность к деталям", "Спокойная уверенность", "Легкий юмор в любой ситуации", "Искренний интерес к моим делам"] },
-        { q: "Идеальное свидание без лишней суеты — это...", o: ["Кофе и прогулка в парке", "Вкусный ужин в новом месте", "Домашний вечер с готовкой", "Необычное место в городе"] },
-        { q: "Что помогает быстрее отойти после тяжелого дня?", o: ["Теплые объятия дома", "Возможность выговориться", "Тишина и отдых в одиночестве", "Переключиться на шутку или игру"] },
-        { q: "Какой язык любви у тебя на первом месте?", o: ["Прикосновения и близость", "Теплые слова и похвала", "Совместное время без гаджетов", "Поступки и помощь"] }
+        { q: "Что сильнее всего сближает со временем?", o: ["Честность и доверие", "Общие планы", "Чувство юмора", "Умение слушать"] }
       ]
     },
     trv: {
@@ -195,18 +197,7 @@
         { q: "Как лучше планировать маршрут?", o: ["Четкий список мест", "Только база, дальше по настроению", "По очереди выбираем точки", "Спонтанно на месте"] },
         { q: "Главный трофей из поездки — это...", o: ["Фотографии и заметки", "Еда или напитки", "Небольшой сувенир", "Впечатления и истории"] },
         { q: "Какой транспорт комфортнее для дороги?", o: ["Машина", "Самолет", "Поезд", "Не важно, лишь бы быстрее"] },
-        { q: "Что сильнее всего портит поездку?", o: ["Плохая погода", "Сбои с транспортом", "Усталость от толп", "Голод и плохая еда"] },
-        { q: "Оптимальная длительность короткой поездки:", o: ["2–3 дня на выходных", "4–5 дней", "Неделя", "Зависит от дороги"] },
-        { q: "Где лучше останавливаться в поездке?", o: ["Отель в центре", "Апартаменты с кухней", "Тихое место за городом", "Там, где хороший вид"] },
-        { q: "Что берешь в дорогу первым делом?", o: ["Зарядки и пауэрбанк", "Удобную одежду и обувь", "Наушники и плеер", "Перекус и воду"] },
-        { q: "В новом городе первым делом стоит...", o: ["Пройтись пешком без карты", "Найти хорошее кафе или кофейню", "Посмотреть главные видовые точки", "Зайти в местный маркет"] },
-        { q: "Идеальный саундтрек для дороги — это...", o: ["Подкасты и разговоры", "Любимые треки под настроение", "Спокойный эмбиент или лоу-фай", "Тишина и звук дороги"] },
-        { q: "Какой сезон для поездки комфортнее всего?", o: ["Теплая весна", "Лето и долгие дни", "Золотая или мягкая осень", "Зима и уютные огни"] },
-        { q: "Что делаешь, если в поездке что-то пошло не по плану?", o: ["Быстро придумываю запасной вариант", "Смеюсь и принимаю как приключение", "Ищу решение спокойно по шагам", "Предлагаю просто передохнуть"] },
-        { q: "Сколько вещей обычно берешь в короткую поездку?", o: ["Строго ручную кладь / рюкзак", "Один средний чемодан", "Беру с запасом на любую погоду", "Собираю за полчаса до выхода"] },
-        { q: "Куда бы рванул(а) при неожиданном отпуске?", o: ["К морю или океану", "В горы или на природу", "В большой незнакомый город", "В тихий загородный домик"] },
-        { q: "Главное правило удачной поездки вдвоем:", o: ["Не перегружать каждый час", "Делить решения пополам", "Не срываться по мелочам в пути", "Оставлять время на спонтанность"] },
-        { q: "Что лучше в конце долгого дня в поездке?", o: ["Вкусный ужин и отдых в номере", "Вечерняя прогулка по огням", "Горячий душ и ранний сон", "Обсудить лучшие моменты дня"] }
+        { q: "Что сильнее всего портит поездку?", o: ["Плохая погода", "Сбои с транспортом", "Усталость от толп", "Голод и плохая еда"] }
       ]
     },
     hom: {
@@ -216,18 +207,7 @@
         { q: "Отношение к порядку дома:", o: ["Всегда чисто и по местам", "Уборка по расписанию", "Живой порядок без фанатизма", "Главное — кухня и кровать"] },
         { q: "Выходное утро лучше начать с...", o: ["Кофе или чая без спешки", "Долгого сна", "Легкой разминки", "Завтрака и фильма"] },
         { q: "На что охотнее тратить бюджет для дома?", o: ["Техника и удобство", "Вкусная еда", "Свет, текстиль, уют", "Откладывать на поездки"] },
-        { q: "Домашние животные:", o: ["Кошка", "Собака", "Оба варианта", "Без питомцев"] },
-        { q: "Идеальный свет в комнате вечером:", o: ["Теплый приглушенный", "Торшер или лампа", "Свечи / гирлянды", "Яркий обычный свет"] },
-        { q: "Как делить рутинные дела?", o: ["По зонам ответственности", "По очереди", "Кто меньше занят сегодня", "Вместе под подкаст/музыку"] },
-        { q: "Вещь, без которой дома неуютно:", o: ["Мягкий плед или подушки", "Хороший кофе/чай", "Быстрый интернет", "Тишина"] },
-        { q: "Отношение к закупке продуктов:", o: ["Строгий список раз в неделю", "Заходим по пути за нужным", "Большой заказ с доставкой", "По настроению на сегодня"] },
-        { q: "Главная зона комфорта в квартире:", o: ["Кровать или диван", "Кухня и стол", "Рабочее или игровое место", "Балкон или окно с видом"] },
-        { q: "Как лучше делать уборку, когда накопились дела?", o: ["Включить музыку и сделать за час", "Разбить на небольшие шаги", "Сделать вместе и быстро", "Сначала отдохнуть, потом взяться"] },
-        { q: "Какая температура дома комфортнее?", o: ["Прохладно и свежо", "Умеренно тепло", "Тепло и уютно", "Зависит от настроения"] },
-        { q: "Что чаще всего в холодильнике про запас?", o: ["Что-то быстрое для перекуса", "Ингредиенты для готовки", "Напитки, кофе, молоко", "Фрукты, снеки и сладкое"] },
-        { q: "Идеальный домашний ритуал перед сном:", o: ["Проветрить и убрать телефон", "Почитать или посмотреть сериал", "Поболтать о прошедшем дне", "Сделать чай и выдохнуть"] },
-        { q: "Что важнее в кухонной технике?", o: ["Скорость и простота", "Надежность и качество", "Компактность", "Универсальность"] },
-        { q: "Когда не хочется готовить совсем, лучший выбор — это...", o: ["Доставка любимой еды", "Яичница, тосты или паста", "Готовое блюдо из магазина", "Легкий перекус и чай"] }
+        { q: "Домашние животные:", o: ["Кошка", "Собака", "Оба варианта", "Без питомцев"] }
       ]
     },
     fut: {
@@ -237,71 +217,89 @@
         { q: "Где комфортнее жить в перспективе?", o: ["Крупный мегаполис", "Спокойный город поменьше", "Загородный дом", "Частая смена мест"] },
         { q: "Как лучше копить на крупные цели?", o: ["Фиксированный процент каждый месяц", "Откладывать остатки", "Отдельные копилки под цель", "Сначала крупные покупки, потом баланс"] },
         { q: "Главный ориентир на ближайший год:", o: ["Больше стабильности", "Больше новых впечатлений", "Больше свободного времени", "Больше роста в делах"] },
-        { q: "Что хочется сохранить неизменным?", o: ["Легкость в общении", "Уважение к личному пространству", "Поддержку в сложных днях", "Общий юмор"] },
-        { q: "Какой новый навык интересно освоить вместе?", o: ["Иностранный язык", "Кулинарию или выпечку", "Спорт или танцы", "Творчество или фото"] },
-        { q: "Праздник мечты через несколько лет:", o: ["Теплый круг близких", "Поездка вдвоем", "Большая вечеринка", "Спокойный семейный день"] },
-        { q: "Что важнее при выборе жилья?", o: ["Тихий район и природа", "Транспорт и инфраструктура", "Площадь и планировка", "Вид из окна и свет"] },
-        { q: "Как лучше отмечать важные личные даты?", o: ["Необычным впечатлением", "Хорошим ужином вдвоем", "Поездкой в новое место", "Символичным подарком"] },
-        { q: "Главный ресурс, которого хочется больше в будущем:", o: ["Свободное время", "Финансовая подушка", "Энергия и бодрость", "Совместные поездки"] },
-        { q: "Крупная покупка, которая принесет больше радости:", o: ["Автомобиль или транспорт", "Техника и умный дом", "Мебель и интерьер", "Долгое путешествие"] },
-        { q: "Как относишься к долгосрочному планированию?", o: ["Люблю четкий план на годы", "Планирую на полгода-год вперед", "Держу в голове пару главных целей", "Предпочитаю гибкость и адаптацию"] },
-        { q: "Что хочется чаще делать вместе через год?", o: ["Выезжать за город или в поездки", "Пробовать новые хобби и места", "Спокойно проводить вечера дома", "Устраивать небольшие приключения"] },
-        { q: "Какой ритм жизни ближе в перспективе?", o: ["Размеренный и предсказуемый", "Насыщенный и динамичный", "Сбалансированный по сезонам", "Свободный по графику"] },
-        { q: "Что важнее всего проверять на прочность со временем?", o: ["Взаимопонимание и доверие", "Умение договариваться", "Поддержку в переменах", "Радость от простых вещей"] },
-        { q: "Идеальный итог года — это чувство, что...", o: ["Сделано много важного", "Было много теплых моментов", "Удалось хорошо отдохнуть", "Всё идет в нужную сторону"] }
+        { q: "Что хочется сохранить неизменным?", o: ["Легкость в общении", "Уважение к личному пространству", "Поддержку в сложных днях", "Общий юмор"] }
       ]
     },
     fun: {
       title: "Досуг и игры",
       pool: [
-        { q: "Кооператив или соревнование в играх?", o: ["Строго кооператив вместе", "Дружеское соревнование", "По очереди друг против друга", "Больше люблю смотреть, как играет другой"] },
-        { q: "Идеальный марафон фильмов или сериалов:", o: ["Детектив или триллер", "Комедия или легкий ситком", "Фантастика или фэнтези", "Драма или реальные истории"] },
+        { q: "Кооператив или соревнование в играх?", o: ["Строго кооператив вместе", "Дружеское соревнование", "По очереди друг против друга", "Больше люблю смотреть"] },
+        { q: "Идеальный марафон фильмов или сериалов:", o: ["Детектив или триллер", "Комедия или ситком", "Фантастика или фэнтези", "Драма или реальные истории"] },
         { q: "Формат настолок или игр на вечер:", o: ["Быстрые и веселые", "Стратегии на подумать", "Командные на ассоциации", "Видеоигры на двоих"] },
         { q: "Что лучше выбрать на выходной вечер?", o: ["Кинотеатр", "Домашний кинопоказ", "Концерт или стендап", "Игровой вечер дома"] },
-        { q: "Как относишься к спойлерам?", o: ["Категорически нельзя", "Не критично, важна подача", "Иногда даже подогревают интерес", "Зависит от сюжета"] },
-        { q: "Идеальная закуска к фильму или игре:", o: ["Попкорн или чипсы", "Пицца или бургеры", "Сладкое, фрукты, десерты", "Вообще без еды, только напиток"] },
-        { q: "Что важнее в хорошем фильме?", o: ["Крепкий сюжет и интрига", "Живые диалоги и юмор", "Атмосфера и визуал", "Эмоции после просмотра"] },
-        { q: "Как выбираем, что посмотреть вечером?", o: ["Быстро решаем по настроению", "Составляем список заранее", "Смотрим по очереди выбор каждого", "Долго выбираем, потом включаем"] },
-        { q: "Лучший формат активного досуга в городе:", o: ["Квест или интерактив", "Боулинг, бильярд, картинг", "Прогулка по парку или набережной", "Кафе с настольными играми"] },
-        { q: "Что больше затягивает в играх?", o: ["Новые механики и прокачка", "Сюжет и атмосфера", "Азарт и быстрые раунды", "Совместный смех и курьезы"] },
-        { q: "К какому жанру музыки тянет чаще всего?", o: ["Электроника, инди или поп", "Рок или альтернатива", "Хип-хоп или R&B", "Саундтреки, лоу-фай, акустика"] },
-        { q: "Сколько серий подряд заходит лучше всего?", o: ["Одну-две и спать", "Три-четыре за вечер", "Пока не кончится сезон", "Зависит от концовки серии"] },
-        { q: "Что круче в совместном прохождении игры?", o: ["Вместе решать сложные задачи", "Поддерживать и прикрывать друг друга", "Устраивать дружеские подколы", "Открывать секреты и пасхалки"] },
-        { q: "Идеальный выходной без планов — это...", o: ["Игры и кино дома", "Встреча с друзьями", "Новое место в городе", "Выспаться и погулять"] },
-        { q: "Что важнее в концерте или шоу?", o: ["Живой звук и энергия", "Любимые треки вживую", "Хороший обзор и комфорт", "Атмосфера в зале"] },
-        { q: "Как реагируешь на проигрыш в игре?", o: ["Сразу зову на реванш", "Смеюсь и делаю выводы", "Спокойно принимаю результат", "Немного злюсь, но быстро отпускает"] }
+        { q: "Как относишься к спойлерам?", o: ["Категорически нельзя", "Не критично", "Иногда подогревают интерес", "Зависит от сюжета"] }
       ]
     },
     prv: {
       title: "Личное",
       pool: [
-        { q: "Когда настроение на нуле, лучше...", o: ["Чтобы просто обняли и не лезли с советами", "Отвлечься на что-то смешное", "Выговориться до конца", "Побыть немного одному"] },
-        { q: "Насколько ты открыт(а) в обсуждении мелких обид?", o: ["Говорю сразу и прямо", "Коплю, пока не накипит", "Намекаю и жду, что поймут", "Сначала обдумываю сам(а)"] },
-        { q: "Что сильнее всего заряжает батарейку?", o: ["Хороший сон и тишина", "Общение с близкими", "Движение и смена обстановки", "Любимое хобби"] },
-        { q: "Как ты относишься к сюрпризам?", o: ["Обожаю любые неожиданности", "Люблю, когда предупреждают хотя бы чуть-чуть", "Предпочитаю знать детали заранее", "Зависит от настроения"] },
-        { q: "Что важнее для доверия в паре?", o: ["Прозрачность в планах и словах", "Последовательность поступков", "Умение признавать ошибки", "Отсутствие секретов по мелочам"] },
-        { q: "Когда мы скучаем друг по другу, лучше...", o: ["Созвониться и поболтать", "Переписываться весь день", "Отправить фото и кружочки", "Договориться о следующей встрече"] },
-        { q: "Как лучше реагировать, когда кто-то на взводе?", o: ["Не принимать на свой счет и поддержать", "Дать пространство и тишину", "Мягко перевести тему", "Спокойно спросить, чем помочь"] },
-        { q: "Что сложнее всего дается в сложные дни?", o: ["Держать фокус на делах", "Не уходить в самокритику", "Сохранять спокойный тон", "Просить о помощи"] },
-        { q: "Какая форма близости для тебя особенно ценна?", o: ["Откровенные разговоры поздно вечером", "Тепло и прикосновения", "Чувство надежного плеча рядом", "Легкость и общий юмор"] },
-        { q: "Что помогает быстрее перезагрузить голову?", o: ["Смена обстановки и прогулка", "Глубокий сон", "Переключиться на другую задачу", "Разговор по душам"] },
-        { q: "Как ты обычно принимаешь важные решения?", o: ["Взвешиваю факты и логику", "Опираюсь на интуицию и чувство", "Советуюсь с близким человеком", "Даю себе пару дней подумать"] },
-        { q: "Что для тебя главный признак душевного тепла?", o: ["Когда рядом можно быть собой", "Когда понимают с полуслова", "Когда поддерживают без осуждения", "Когда вместе легко молчать"] },
-        { q: "Насколько тебе важно личное время наедине с собой?", o: ["Очень важно каждый день", "Нужно пару часов в неделю", "Достаточно иногда", "Люблю почти всё делать вместе"] },
-        { q: "Что больше всего ценишь, когда делишься переживаниями?", o: ["Внимательное слушание", "Тепло и поддержку", "Практический взгляд со стороны", "Спокойствие и уверенность"] },
-        { q: "Какой комплимент запоминается дольше всего?", o: ["Про мой характер и поступки", "Про внешность и стиль", "Про то, какой я рядом", "Про мои умения и старания"] },
-        { q: "Что помогает сохранить близость, когда много дел и суеты?", o: ["Короткие созвоны и сообщения", "Особое время только вдвоем", "Внимание к мелочам", "Честное проговаривание усталости"] }
+        { q: "Когда настроение на нуле, лучше...", o: ["Чтобы просто обняли", "Отвлечься на смешное", "Выговориться до конца", "Побыть немного одному"] },
+        { q: "Насколько ты открыт(а) в обсуждении мелких обид?", o: ["Говорю сразу и прямо", "Коплю, пока не накипит", "Намекаю и жду", "Сначала обдумываю сам(а)"] },
+        { q: "Что сильнее всего заряжает батарейку?", o: ["Хороший сон и тишина", "Общение с близкими", "Смена обстановки", "Любимое хобби"] },
+        { q: "Как ты относишься к сюрпризам?", o: ["Обожаю неожиданности", "Люблю легкий намек заранее", "Предпочитаю знать детали", "Зависит от настроения"] },
+        { q: "Что важнее для доверия в паре?", o: ["Прозрачность в планах", "Последовательность поступков", "Умение признавать ошибки", "Отсутствие секретов"] }
       ]
     }
   };
-  };
 
+  // --- СЖАТИЕ И КОДИРОВАНИЕ ДЛЯ КАСТОМНОГО НАБОРА В STARTAPP (Base64url + deflate-raw) ---
+  function bytesToBase64Url(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function base64UrlToBytes(str) {
+    let b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  async function compressCustomPayload(questions, answersStr) {
+    // Компактная упаковка массивом: [answersStr, [[q, o0, o1, o2, o3], ...]]
+    const compact = [answersStr, questions.map(item => [item.q, ...item.o])];
+    const rawBytes = new TextEncoder().encode(JSON.stringify(compact));
+
+    if ("CompressionStream" in window) {
+      const cs = new CompressionStream("deflate-raw");
+      const writer = cs.writable.getWriter();
+      writer.write(rawBytes);
+      writer.close();
+      const buf = await new Response(cs.readable).arrayBuffer();
+      return "c_" + bytesToBase64Url(new Uint8Array(buf));
+    }
+    return "u_" + bytesToBase64Url(rawBytes);
+  }
+
+  async function decompressCustomPayload(param) {
+    const isCompressed = param.startsWith("c_");
+    const encoded = param.slice(2);
+    const bytes = base64UrlToBytes(encoded);
+    let rawBytes = bytes;
+
+    if (isCompressed && "DecompressionStream" in window) {
+      const ds = new DecompressionStream("deflate-raw");
+      const writer = ds.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      const buf = await new Response(ds.readable).arrayBuffer();
+      rawBytes = new Uint8Array(buf);
+    }
+
+    const parsed = JSON.parse(new TextDecoder().decode(rawBytes));
+    const answers = parsed[0].split("").map(Number);
+    const questions = parsed[1].map(arr => ({ q: arr[0], o: arr.slice(1, 5) }));
+    return { questions, answers };
+  }
+
+  // --- ЛОГИКА ПРИЛОЖЕНИЯ ---
   function randomSeed(len = 4) {
     const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
     let out = "";
-    for (let i = 0; i < len; i++) {
-      out += chars[Math.floor(Math.random() * chars.length)];
-    }
+    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
     return out;
   }
 
@@ -329,11 +327,12 @@
       const j = Math.floor(rng() * (i + 1));
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
-    return copy.slice(0, count);
+    return copy.slice(0, Math.min(count, copy.length));
   }
 
   const state = {
     mode: "create",
+    isCustom: false,
     topicCode: "rel",
     seed: randomSeed(4),
     questions: [],
@@ -347,7 +346,6 @@
   document.getElementById("seed-label").textContent = state.seed;
   document.getElementById("bot-username").value = getBotUsername();
   document.getElementById("app-name").value = getAppName();
-  document.getElementById("gemini-key").value = localStorage.getItem("quiz_gemini_key") || "";
 
   document.querySelectorAll(".topic-btn").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -368,63 +366,130 @@
   }
 
   function saveSettings() {
-    const bot = document.getElementById("bot-username").value.trim().replace(/^@/, "");
-    const app = document.getElementById("app-name").value.trim().replace(/^\/+|\/+$/g, "");
-    const key = document.getElementById("gemini-key").value.trim();
-    localStorage.setItem("quiz_bot_user", bot);
-    localStorage.setItem("quiz_app_name", app);
-    localStorage.setItem("quiz_gemini_key", key);
+    localStorage.setItem("quiz_bot_user", document.getElementById("bot-username").value.trim().replace(/^@/, ""));
+    localStorage.setItem("quiz_app_name", document.getElementById("app-name").value.trim().replace(/^\/+|\/+$/g, ""));
     toggleSettings();
     if (tg?.showAlert) tg.showAlert("Сохранено");
   }
 
-  function parseStartParam(raw) {
+  // --- КОНСТРУКТОР СВОИХ ВОПРОСОВ ---
+  function initBuilderUI() {
+    const wrap = document.getElementById("builder-fields");
+    wrap.innerHTML = "";
+    const savedDraft = JSON.parse(localStorage.getItem("quiz_custom_draft") || "null");
+
+    for (let i = 0; i < 5; i++) {
+      const qVal = savedDraft?.[i]?.q || "";
+      const oVals = savedDraft?.[i]?.o || ["", "", "", ""];
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div style="font-size:13px;font-weight:600;">Вопрос ${i + 1}</div>
+        <input type="text" class="b-q" data-i="${i}" placeholder="Текст вопроса..." value="${qVal.replace(/"/g, "&quot;")}" />
+        <div class="opt-grid">
+          <input type="text" class="b-o" data-i="${i}" data-o="0" placeholder="Вариант 1" value="${oVals[0].replace(/"/g, "&quot;")}" />
+          <input type="text" class="b-o" data-i="${i}" data-o="1" placeholder="Вариант 2" value="${oVals[1].replace(/"/g, "&quot;")}" />
+          <input type="text" class="b-o" data-i="${i}" data-o="2" placeholder="Вариант 3" value="${oVals[2].replace(/"/g, "&quot;")}" />
+          <input type="text" class="b-o" data-i="${i}" data-o="3" placeholder="Вариант 4" value="${oVals[3].replace(/"/g, "&quot;")}" />
+        </div>
+      `;
+      wrap.appendChild(card);
+    }
+
+    wrap.querySelectorAll("input").forEach(inp => {
+      inp.addEventListener("input", updateBuilderMeter);
+    });
+    updateBuilderMeter();
+  }
+
+  function readBuilderQuestions() {
+    const list = [];
+    for (let i = 0; i < 5; i++) {
+      const q = document.querySelector(`.b-q[data-i="${i}"]`).value.trim();
+      const o = [0, 1, 2, 3].map(idx => document.querySelector(`.b-o[data-i="${i}"][data-o="${idx}"]`).value.trim());
+      list.push({ q, o });
+    }
+    return list;
+  }
+
+  async function updateBuilderMeter() {
+    const list = readBuilderQuestions();
+    localStorage.setItem("quiz_custom_draft", JSON.stringify(list));
+    const compressed = await compressCustomPayload(list, "01230");
+    const len = compressed.length;
+    const meter = document.getElementById("payload-meter");
+    const btn = document.getElementById("btn-start-custom");
+    meter.textContent = `Размер кода в ссылке: ${len} / 512 символов`;
+    if (len > 500) {
+      meter.classList.add("limit-warn");
+      btn.disabled = true;
+    } else {
+      meter.classList.remove("limit-warn");
+      btn.disabled = false;
+    }
+  }
+
+  function openBuilder() {
+    initBuilderUI();
+    document.getElementById("screen-start").classList.add("hidden");
+    document.getElementById("screen-builder").classList.remove("hidden");
+  }
+
+  function closeBuilder() {
+    document.getElementById("screen-builder").classList.add("hidden");
+    document.getElementById("screen-start").classList.remove("hidden");
+  }
+
+  function startCustomQuiz() {
+    const list = readBuilderQuestions();
+    const isValid = list.every(item => item.q.length > 0 && item.o.every(opt => opt.length > 0));
+    if (!isValid) {
+      if (tg?.showAlert) tg.showAlert("Заполни все 5 вопросов и все 4 варианта ответа в каждом.");
+      else alert("Заполни все 5 вопросов и все 4 варианта ответа.");
+      return;
+    }
+    state.isCustom = true;
+    state.questions = list;
+    state.myAnswers = [];
+    state.currentQ = 0;
+    document.getElementById("screen-builder").classList.add("hidden");
+    renderQuestion();
+  }
+
+  // --- СТАРТ ПО ССЫЛКЕ ---
+  function parseStandardStartParam(raw) {
     if (!raw) return null;
-    const match = /^([a-z]{3})_([a-z0-9]{2,8})_([0-3]{5})$/.exec(raw);
-    if (!match) return null;
-    const code = match[1];
-    if (!TOPICS[code]) return null;
-    return {
-      code,
-      seed: match[2],
-      answers: match[3].split("").map(Number)
-    };
+    const match = /^([a-z]{2,5})_([a-z0-9]{2,8})_([0-3]{5})$/.exec(raw);
+    if (!match || !TOPICS[match[1]]) return null;
+    return { code: match[1], seed: match[2], answers: match[3].split("").map(Number) };
   }
 
-  async function maybeGenerateWithGemini(topicTitle, fallbackList) {
-    const apiKey = (localStorage.getItem("quiz_gemini_key") || "").trim();
-    if (!apiKey) return fallbackList;
-
-    const prompt = `Придумай 5 свежих вопросов для викторины пары на тему "${topicTitle}". У каждого вопроса ровно 4 коротких варианта ответа. Верни строго JSON-массив без markdown: [{"q":"...","o":["...","...","...","..."]}]`;
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-        }
-      );
-      const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const clean = raw.replace(/```json|```/g, "").trim();
-      const parsed = JSON.parse(clean);
-      if (Array.isArray(parsed) && parsed.length === 5 && parsed.every(x => x.q && Array.isArray(x.o) && x.o.length === 4)) {
-        return parsed;
-      }
-    } catch (_) {}
-    return fallbackList;
-  }
-
-  window.addEventListener("DOMContentLoaded", () => {
+  window.addEventListener("DOMContentLoaded", async () => {
     const startParam =
       tg?.initDataUnsafe?.start_param ||
       new URLSearchParams(window.location.search).get("tgWebAppStartParam") ||
       new URLSearchParams(window.location.search).get("startapp");
 
-    const parsed = parseStartParam(startParam);
+    if (!startParam) return;
+
+    if (startParam.startsWith("c_") || startParam.startsWith("u_")) {
+      try {
+        const custom = await decompressCustomPayload(startParam);
+        state.mode = "answer";
+        state.isCustom = true;
+        state.questions = custom.questions;
+        state.partnerAnswers = custom.answers;
+        renderQuestion();
+        return;
+      } catch (e) {
+        console.error("Ошибка распаковки кастомного набора", e);
+      }
+    }
+
+    const parsed = parseStandardStartParam(startParam);
     if (parsed) {
       state.mode = "answer";
+      state.isCustom = false;
       state.topicCode = parsed.code;
       state.seed = parsed.seed;
       state.questions = buildQuestionsBySeed(parsed.code, parsed.seed, 5);
@@ -433,18 +498,11 @@
     }
   });
 
-  async function startQuiz() {
-    const btn = document.getElementById("btn-start");
-    btn.disabled = true;
-    btn.textContent = "Готовим набор...";
-
-    const deterministicSet = buildQuestionsBySeed(state.topicCode, state.seed, 5);
-    state.questions = await maybeGenerateWithGemini(TOPICS[state.topicCode].title, deterministicSet);
+  function startQuiz() {
+    state.isCustom = false;
+    state.questions = buildQuestionsBySeed(state.topicCode, state.seed, 5);
     state.myAnswers = [];
     state.currentQ = 0;
-
-    btn.disabled = false;
-    btn.textContent = "Начать викторину";
     renderQuestion();
   }
 
@@ -453,9 +511,11 @@
     document.getElementById("screen-quiz").classList.remove("hidden");
 
     const item = state.questions[state.currentQ];
-    const topicTitle = TOPICS[state.topicCode].title;
-    document.getElementById("progress-text").textContent =
-      `${topicTitle} • Набор ${state.seed} • ${state.currentQ + 1}/5`;
+    const header = state.isCustom
+      ? `Свой набор • ${state.currentQ + 1}/5`
+      : `${TOPICS[state.topicCode].title} • Набор ${state.seed} • ${state.currentQ + 1}/5`;
+
+    document.getElementById("progress-text").textContent = header;
     document.getElementById("question-text").textContent = item.q;
 
     const list = document.getElementById("options-list");
@@ -490,17 +550,17 @@
   function buildShortLink(payload) {
     const bot = getBotUsername();
     const app = getAppName();
-    if (bot && app) {
-      return `https://t.me/${bot}/${app}?startapp=${payload}`;
-    }
-    const base = `${window.location.origin}${window.location.pathname}`;
-    return `${base}?startapp=${payload}`;
+    if (bot && app) return `https://t.me/${bot}/${app}?startapp=${payload}`;
+    return `${window.location.origin}${window.location.pathname}?startapp=${payload}`;
   }
 
-  function finishQuiz() {
+  async function finishQuiz() {
     document.getElementById("screen-quiz").classList.add("hidden");
     if (state.mode === "create") {
-      const payload = `${state.topicCode}_${state.seed}_${state.myAnswers.join("")}`;
+      const payload = state.isCustom
+        ? await compressCustomPayload(state.questions, state.myAnswers.join(""))
+        : `${state.topicCode}_${state.seed}_${state.myAnswers.join("")}`;
+
       state.shareUrl = buildShortLink(payload);
       document.getElementById("share-link-text").textContent = state.shareUrl;
       document.getElementById("screen-share").classList.remove("hidden");
@@ -513,11 +573,8 @@
     const text = encodeURIComponent("Ответь на 5 вопросов, сравним результаты:");
     const url = encodeURIComponent(state.shareUrl);
     const tgShare = `https://t.me/share/url?url=${url}&text=${text}`;
-    if (tg?.openTelegramLink) {
-      tg.openTelegramLink(tgShare);
-    } else {
-      window.open(tgShare, "_blank");
-    }
+    if (tg?.openTelegramLink) tg.openTelegramLink(tgShare);
+    else window.open(tgShare, "_blank");
   }
 
   function copyLink() {
