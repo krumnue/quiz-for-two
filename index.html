@@ -105,7 +105,7 @@
 
     <div id="settings-box" class="card hidden" style="margin-top: 10px;">
       <p style="font-size: 12px; color: var(--hint); margin-bottom: 6px;">
-        Данные из @BotFather для короткой ссылки вида t.me/bot/app?startapp=...
+        Данные бота и приложения (по умолчанию уже заданы для QuizBoyarinBot):
       </p>
       <input type="text" id="bot-username" placeholder="Юзернейм бота (без @)" />
       <input type="text" id="app-name" placeholder="Короткое имя приложения из /newapp" />
@@ -144,13 +144,27 @@
 </div>
 
 <script>
+  const DEFAULT_BOT_USERNAME = "QuizBoyarinBot";
+  const DEFAULT_APP_NAME = "QuizBoyarinBot";
+
   const tg = window.Telegram?.WebApp;
   if (tg) {
     tg.ready();
     tg.expand();
   }
 
-  // Расширенный пул вопросов по темам для генерации разных наборов по seed
+  function getBotUsername() {
+    const saved = localStorage.getItem("quiz_bot_user");
+    const raw = saved !== null && saved.trim() !== "" ? saved : DEFAULT_BOT_USERNAME;
+    return raw.trim().replace(/^@/, "");
+  }
+
+  function getAppName() {
+    const saved = localStorage.getItem("quiz_app_name");
+    const raw = saved !== null && saved.trim() !== "" ? saved : DEFAULT_APP_NAME;
+    return raw.trim().replace(/^\/+|\/+$/g, "");
+  }
+
   const TOPICS = {
     rel: {
       title: "Отношения",
@@ -215,7 +229,6 @@
     return out;
   }
 
-  // Детерминированный генератор псевдослучайных чисел по строке seed
   function mulberry32(str) {
     let h = 2166136261 >>> 0;
     for (let i = 0; i < str.length; i++) {
@@ -256,8 +269,8 @@
   };
 
   document.getElementById("seed-label").textContent = state.seed;
-  document.getElementById("bot-username").value = localStorage.getItem("quiz_bot_user") || "";
-  document.getElementById("app-name").value = localStorage.getItem("quiz_app_name") || "";
+  document.getElementById("bot-username").value = getBotUsername();
+  document.getElementById("app-name").value = getAppName();
   document.getElementById("gemini-key").value = localStorage.getItem("quiz_gemini_key") || "";
 
   document.querySelectorAll(".topic-btn").forEach(btn => {
@@ -289,7 +302,6 @@
     if (tg?.showAlert) tg.showAlert("Сохранено");
   }
 
-  // Короткий формат startapp: <topicCode>_<seed>_<5 цифр ответов>, например: rel_k7m2_02130
   function parseStartParam(raw) {
     if (!raw) return null;
     const match = /^([a-z]{3})_([a-z0-9]{2,8})_([0-3]{5})$/.exec(raw);
@@ -400,8 +412,8 @@
   }
 
   function buildShortLink(payload) {
-    const bot = (localStorage.getItem("quiz_bot_user") || "").trim().replace(/^@/, "");
-    const app = (localStorage.getItem("quiz_app_name") || "").trim().replace(/^\/+|\/+$/g, "");
+    const bot = getBotUsername();
+    const app = getAppName();
     if (bot && app) {
       return `https://t.me/${bot}/${app}?startapp=${payload}`;
     }
