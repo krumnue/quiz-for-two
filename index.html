@@ -79,13 +79,11 @@
     }
     .hidden { display: none !important; }
     .settings-toggle { font-size: 12px; color: var(--hint); text-align: center; margin-top: auto; padding-top: 20px; cursor: pointer; }
-    .limit-bar { font-size: 12px; text-align: center; margin: 8px 0; color: var(--hint); }
-    .limit-warn { color: #dc3545; font-weight: 600; }
+    .limit-bar { font-size: 12px; text-align: center; margin: 8px 0; color: var(--hint); line-height: 1.4; }
   </style>
 </head>
 <body>
 <div class="container">
-  <!-- ЭКРАН 1: ГЛАВНЫЙ -->
   <div id="screen-start">
     <h1>Викторина для двоих</h1>
     <p class="sub">Выбери тему или создай свой набор вопросов прямо здесь.</p>
@@ -118,19 +116,17 @@
     </div>
   </div>
 
-  <!-- ЭКРАН 1.5: КОНСТРУКТОР СВОИХ ВОПРОСОВ -->
   <div id="screen-builder" class="hidden">
     <h1>Свой набор вопросов</h1>
-    <p class="sub">Заполни 5 вопросов и по 4 коротких ответа. Всё сожмется прямо в ссылку Telegram.</p>
+    <p class="sub">До 512 символов в коде — ссылка в Mini App, если длиннее — прямая ссылка на GitHub.</p>
 
     <div id="builder-fields"></div>
 
-    <div class="limit-bar" id="payload-meter">Размер ссылки: 0 / 512 символов</div>
+    <div class="limit-bar" id="payload-meter">Размер кода: 0 симв. → ссылка в Mini App</div>
     <button class="btn" id="btn-start-custom" onclick="startCustomQuiz()">Пройти свой набор</button>
     <button class="btn btn-secondary" onclick="closeBuilder()">Назад</button>
   </div>
 
-  <!-- ЭКРАН 2: ПРОХОЖДЕНИЕ -->
   <div id="screen-quiz" class="hidden">
     <div class="progress" id="progress-text"></div>
     <div class="q-text" id="question-text"></div>
@@ -138,10 +134,9 @@
     <button class="btn" id="btn-next" onclick="nextQuestion()" disabled>Далее</button>
   </div>
 
-  <!-- ЭКРАН 3: ОТПРАВКА ССЫЛКИ -->
   <div id="screen-share" class="hidden">
     <h1>Ответы готовы</h1>
-    <p class="sub">Отправь ссылку партнеру — откроется тот же набор вопросов прямо в Telegram.</p>
+    <p class="sub" id="share-mode-note">Отправь ссылку партнеру, чтобы сравнить ответы.</p>
     <div class="card">
       <p style="font-size: 12px; word-break: break-all;" id="share-link-text"></p>
     </div>
@@ -149,7 +144,6 @@
     <button class="btn btn-secondary" onclick="copyLink()">Скопировать ссылку</button>
   </div>
 
-  <!-- ЭКРАН 4: СРАВНЕНИЕ -->
   <div id="screen-result" class="hidden">
     <h1>Результат совпадения</h1>
     <div class="score-circle" id="score-percent">0%</div>
@@ -162,6 +156,8 @@
 <script>
   const DEFAULT_BOT_USERNAME = "QuizBoyarinBot";
   const DEFAULT_APP_NAME = "QuizBoyarinBot";
+  const DEFAULT_GITHUB_PAGES_URL = "https://krumnue.github.io/quiz-for-two/";
+  const STARTAPP_MAX_LEN = 512;
 
   const tg = window.Telegram?.WebApp;
   if (tg) {
@@ -177,6 +173,13 @@
   function getAppName() {
     const saved = (localStorage.getItem("quiz_app_name") || "").trim();
     return (saved || DEFAULT_APP_NAME).replace(/^\/+|\/+$/g, "");
+  }
+
+  function getGithubBaseUrl() {
+    if (window.location.hostname.endsWith("github.io")) {
+      return `${window.location.origin}${window.location.pathname}`;
+    }
+    return DEFAULT_GITHUB_PAGES_URL;
   }
 
   const TOPICS = {
@@ -242,7 +245,6 @@
     }
   };
 
-  // --- СЖАТИЕ И КОДИРОВАНИЕ ДЛЯ КАСТОМНОГО НАБОРА В STARTAPP (Base64url + deflate-raw) ---
   function bytesToBase64Url(bytes) {
     let bin = "";
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -259,7 +261,6 @@
   }
 
   async function compressCustomPayload(questions, answersStr) {
-    // Компактная упаковка массивом: [answersStr, [[q, o0, o1, o2, o3], ...]]
     const compact = [answersStr, questions.map(item => [item.q, ...item.o])];
     const rawBytes = new TextEncoder().encode(JSON.stringify(compact));
 
@@ -295,7 +296,6 @@
     return { questions, answers };
   }
 
-  // --- ЛОГИКА ПРИЛОЖЕНИЯ ---
   function randomSeed(len = 4) {
     const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
     let out = "";
@@ -372,7 +372,6 @@
     if (tg?.showAlert) tg.showAlert("Сохранено");
   }
 
-  // --- КОНСТРУКТОР СВОИХ ВОПРОСОВ ---
   function initBuilderUI() {
     const wrap = document.getElementById("builder-fields");
     wrap.innerHTML = "";
@@ -418,15 +417,9 @@
     const compressed = await compressCustomPayload(list, "01230");
     const len = compressed.length;
     const meter = document.getElementById("payload-meter");
-    const btn = document.getElementById("btn-start-custom");
-    meter.textContent = `Размер кода в ссылке: ${len} / 512 символов`;
-    if (len > 500) {
-      meter.classList.add("limit-warn");
-      btn.disabled = true;
-    } else {
-      meter.classList.remove("limit-warn");
-      btn.disabled = false;
-    }
+    meter.textContent = len <= STARTAPP_MAX_LEN
+      ? `Размер кода: ${len} / ${STARTAPP_MAX_LEN} симв. → ссылка в Mini App`
+      : `Размер кода: ${len} симв. (> ${STARTAPP_MAX_LEN}) → ссылка на GitHub Pages`;
   }
 
   function openBuilder() {
@@ -456,7 +449,6 @@
     renderQuestion();
   }
 
-  // --- СТАРТ ПО ССЫЛКЕ ---
   function parseStandardStartParam(raw) {
     if (!raw) return null;
     const match = /^([a-z]{2,5})_([a-z0-9]{2,8})_([0-3]{5})$/.exec(raw);
@@ -465,16 +457,18 @@
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
-    const startParam =
+    const params = new URLSearchParams(window.location.search);
+    const rawParam =
       tg?.initDataUnsafe?.start_param ||
-      new URLSearchParams(window.location.search).get("tgWebAppStartParam") ||
-      new URLSearchParams(window.location.search).get("startapp");
+      params.get("tgWebAppStartParam") ||
+      params.get("startapp") ||
+      params.get("data");
 
-    if (!startParam) return;
+    if (!rawParam) return;
 
-    if (startParam.startsWith("c_") || startParam.startsWith("u_")) {
+    if (rawParam.startsWith("c_") || rawParam.startsWith("u_")) {
       try {
-        const custom = await decompressCustomPayload(startParam);
+        const custom = await decompressCustomPayload(rawParam);
         state.mode = "answer";
         state.isCustom = true;
         state.questions = custom.questions;
@@ -486,7 +480,7 @@
       }
     }
 
-    const parsed = parseStandardStartParam(startParam);
+    const parsed = parseStandardStartParam(rawParam);
     if (parsed) {
       state.mode = "answer";
       state.isCustom = false;
@@ -547,11 +541,21 @@
     }
   }
 
-  function buildShortLink(payload) {
-    const bot = getBotUsername();
-    const app = getAppName();
-    if (bot && app) return `https://t.me/${bot}/${app}?startapp=${payload}`;
-    return `${window.location.origin}${window.location.pathname}?startapp=${payload}`;
+  function buildShareLinkForPayload(payload) {
+    if (payload.length <= STARTAPP_MAX_LEN) {
+      const bot = getBotUsername();
+      const app = getAppName();
+      if (bot && app) {
+        return {
+          url: `https://t.me/${bot}/${app}?startapp=${payload}`,
+          isGithubFallback: false
+        };
+      }
+    }
+    return {
+      url: `${getGithubBaseUrl()}?data=${encodeURIComponent(payload)}`,
+      isGithubFallback: true
+    };
   }
 
   async function finishQuiz() {
@@ -561,8 +565,12 @@
         ? await compressCustomPayload(state.questions, state.myAnswers.join(""))
         : `${state.topicCode}_${state.seed}_${state.myAnswers.join("")}`;
 
-      state.shareUrl = buildShortLink(payload);
+      const built = buildShareLinkForPayload(payload);
+      state.shareUrl = built.url;
       document.getElementById("share-link-text").textContent = state.shareUrl;
+      document.getElementById("share-mode-note").textContent = built.isGithubFallback
+        ? "Набор не влез в лимит startapp — сформирована прямая ссылка на GitHub Pages."
+        : "Ссылка откроет викторину прямо внутри Telegram Mini App.";
       document.getElementById("screen-share").classList.remove("hidden");
     } else {
       showComparison();
@@ -614,7 +622,7 @@
   }
 
   function resetApp() {
-    window.location.href = `${window.location.origin}${window.location.pathname}`;
+    window.location.href = getGithubBaseUrl();
   }
 </script>
 </body>
